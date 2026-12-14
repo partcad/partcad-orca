@@ -11,9 +11,14 @@
 # for amd64 alone, from that AppImage, unpacked (no FUSE is needed to unpack
 # one), with the desktop libraries it links against and a virtual display for
 # its command line, which starts the toolkit even when it opens no window.
-# ORCA_URL names the release asset and ORCA_SHA256 has to be pinned: with
-# none, the build stops and prints the digest it got, for whoever pins it to
-# check against the release.
+# ORCA_URL names the release asset, which ORCA_SHA256 holds the download to:
+# with none, the build stops and prints the digest it got, for whoever pins the
+# next version to check against the release.
+#
+# The one Linux build OrcaSlicer publishes is Ubuntu 24.04's, which needs glibc
+# 2.38 and GCC 13's libstdc++: Debian trixie has both, and the base image for
+# Python 3.11 is built on trixie (`python:3.11-slim`). Bookworm has neither, so
+# the build says so rather than publish an image whose slicer cannot start.
 #
 # The tag it is published under is a digest of this file and the check below
 # (`image-tag.sh`), and `partcad.yaml` pins that tag.
@@ -26,8 +31,8 @@ LABEL partcad.image="1"
 LABEL org.opencontainers.image.source="https://github.com/partcad/partcad-cam-orcaslicer"
 
 ARG ORCA_VERSION=2.3.1
-ARG ORCA_URL=https://github.com/SoftFever/OrcaSlicer/releases/download/v${ORCA_VERSION}/OrcaSlicer_Linux_AppImage_Ubuntu2404_V${ORCA_VERSION}.AppImage
-ARG ORCA_SHA256=
+ARG ORCA_URL=https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v${ORCA_VERSION}/OrcaSlicer_Linux_AppImage_Ubuntu2404_V${ORCA_VERSION}.AppImage
+ARG ORCA_SHA256=f199e5408914efdbbbfa4fd6752cd6ad4727209b488bc47bff9a0da5f053a701
 
 USER root
 ENV DEBIAN_FRONTEND=noninteractive
@@ -45,6 +50,7 @@ RUN apt-get update \
 
 RUN set -eu; \
     [ "$(uname -m)" = "x86_64" ] || { echo "OrcaSlicer's Linux AppImage is x86-64 only" >&2; exit 1; }; \
+    python3 -c 'import platform, sys; v = platform.libc_ver()[1]; tuple(map(int, v.split("."))) >= (2, 38) or sys.exit("OrcaSlicer is built for glibc 2.38 and this base image has %s: build on a trixie-based one" % v)'; \
     python3 -c 'import hashlib, os, sys, urllib.request; url, want = sys.argv[1], sys.argv[2]; blob = urllib.request.urlopen(url).read(); got = hashlib.sha256(blob).hexdigest(); want or sys.exit("ORCA_SHA256 is not pinned; %s hashes to %s: check it against the release, and pin it" % (url, got)); got == want or sys.exit("%s hashes to %s, not the pinned %s" % (url, got, want)); open("/tmp/orca.AppImage", "wb").write(blob); os.chmod("/tmp/orca.AppImage", 0o755)' \
       "${ORCA_URL}" "${ORCA_SHA256}"; \
     cd /opt && /tmp/orca.AppImage --appimage-extract >/dev/null && mv squashfs-root orcaslicer && rm /tmp/orca.AppImage; \
@@ -54,6 +60,7 @@ RUN set -eu; \
     chmod 755 /usr/local/bin/orca-slicer
 
 ENV PARTCAD_ORCA_SLICER=/usr/local/bin/orca-slicer
+ENV PARTCAD_ORCA_RESOURCES=/opt/orcaslicer/resources
 ENV PC_CONTAINER_ALLOWED_COMMANDS='{"python": "/usr/local/bin/python3", "orca-slicer": "/usr/local/bin/orca-slicer"}'
 
 # The base image's contract check, and this image's own: that OrcaSlicer slices,

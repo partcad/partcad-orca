@@ -12,18 +12,27 @@ hands back the G-code OrcaSlicer writes for them:
     the design  --  slicer.write_mesh  -->  model.stl
     the printer --  presets()          -->  machine.json, process.json and
                                             filament.json: the package's presets,
-                                            with what the part states over them
+                                            flattened, with what the part states
+                                            over them
     orca-slicer --slice 0              -->  the route
 
 **OrcaSlicer slices for a printer it has presets for.** Its command line takes a
-machine, a process and a filament preset, each complete or inheriting one of
-the presets it ships with, and refuses to guess the rest -- so the package names
-all three ('machinePreset:', 'processPreset:', 'filamentPreset:'): the name of one of
-OrcaSlicer's own presets, or a preset exported from it as a JSON file in the
-part's package. What the part states is written over them; what it does not --
-the temperatures, cooling, retraction, the bed, the start and end G-code -- is
-theirs. Nothing is assumed here in their place, and a package that names none
-is told what to name.
+machine, a process and a filament preset, and refuses to guess the rest -- so the
+package names all three ('machinePreset:', 'processPreset:', 'filamentPreset:'):
+the name of one of OrcaSlicer's own presets, or a preset exported from it as a
+JSON file in the part's package. What the part states is written over them; what
+it does not -- the temperatures, cooling, retraction, the bed, the start and end
+G-code -- is theirs. Nothing is assumed here in their place, and a package that
+names none is told what to name.
+
+**Nor does its command line read what a preset inherits.** Each of OrcaSlicer's
+own presets states a few settings and inherits the rest down a chain of the
+vendor's (`fdm_machine_common` and the like), which the application resolves
+and the command line does not: a preset that only inherits slices with
+OrcaSlicer's built-in defaults. So every preset is flattened here, down its
+chain, from the vendor's profiles OrcaSlicer ships (`Profiles`); and the process
+preset is told it suits the machine's (`compatible_printers`), which is the one
+thing the command line checks of them.
 
 Support is always on: this package declares `maxOverhangArea: .inf` -- it
 supports whatever hangs -- and PartCAD's `printability` check judges a part's
@@ -55,9 +64,19 @@ DIRECTORIES = (
     "C:\\Program Files\\OrcaSlicer",
 )
 ENV = "PARTCAD_ORCA_SLICER"
+# Where OrcaSlicer's own presets are: the 'resources' directory holding 'profiles'.
+RESOURCES_ENV = "PARTCAD_ORCA_RESOURCES"
+RESOURCES = (
+    "/opt/orcaslicer/resources",
+    "/usr/share/OrcaSlicer/resources",
+    "/Applications/OrcaSlicer.app/Contents/Resources",
+    "C:\\Program Files\\OrcaSlicer\\resources",
+)
+# The vendor whose filaments every printer's presets may inherit.
+LIBRARY = "OrcaFilamentLibrary"
 ADVICE = (
     "Run where a container runtime is available, which gets the image this package's 'dockerImage:' names, "
-    "with OrcaSlicer in it; or install OrcaSlicer here (https://github.com/SoftFever/OrcaSlicer), or point %s "
+    "with OrcaSlicer in it; or install OrcaSlicer here (https://github.com/OrcaSlicer/OrcaSlicer), or point %s "
     "at its executable." % ENV
 )
 
@@ -211,17 +230,112 @@ def preset(request: dict, kind: str) -> dict:
     return {"inherits": named}
 
 
-def presets(request: dict, job: slicer.Job) -> dict:
-    """The three presets OrcaSlicer is handed: the package's, with what the part states written over them."""
+def resources(executable=None) -> str:
+    """The directory holding OrcaSlicer's 'profiles': PARTCAD_ORCA_RESOURCES, beside its executable, or where it installs."""
+    named = os.environ.get(RESOURCES_ENV)
+    if named:
+        candidates = [named]
+    else:
+        candidates = []
+        if executable:
+            here = os.path.dirname(os.path.realpath(executable))
+            candidates += [os.path.join(here, "resources"), os.path.join(here, "..", "resources")]
+            candidates += [os.path.join(here, "..", "Resources")]
+        candidates += list(RESOURCES)
+    for directory in candidates:
+        if os.path.isdir(os.path.join(directory, "profiles")):
+            return os.path.abspath(directory)
+    raise slicer.SlicerMissing(
+        "OrcaSlicer's presets are not found: no 'profiles' in %s. %s"
+        % ((RESOURCES_ENV + "=" + named) if named else ", ".join(candidates), ADVICE)
+    )
+
+
+class Profiles:
+    """The presets OrcaSlicer ships, by vendor, as each vendor's index ('<vendor>.json') lists them."""
+
+    LISTS = {"machine": "machine_list", "process": "process_list", "filament": "filament_list"}
+
+    def __init__(self, directory: str):
+        self.directory = directory
+        self.vendors = {}
+        for index in sorted(glob.glob(os.path.join(directory, "*.json"))):
+            vendor = os.path.basename(index)[: -len(".json")]
+            try:
+                with open(index, encoding="utf-8") as f:
+                    data = json.load(f)
+            except (OSError, ValueError):
+                continue
+            listed = {}
+            for kind, key in self.LISTS.items():
+                listed[kind] = {
+                    entry["name"]: os.path.join(directory, vendor, entry["sub_path"])
+                    for entry in data.get(key) or []
+                    if isinstance(entry, dict) and entry.get("name") and entry.get("sub_path")
+                }
+            self.vendors[vendor] = listed
+
+    def find(self, kind: str, name: str, vendor=None):
+        """'(vendor, path)' of the preset: the vendor's own first, then the filament library's, then any vendor's."""
+        order = [vendor, LIBRARY] + sorted(self.vendors)
+        for candidate in order:
+            path = (self.vendors.get(candidate) or {}).get(kind, {}).get(name)
+            if path and os.path.isfile(path):
+                return candidate, path
+        return None, None
+
+    def flatten(self, kind: str, preset: dict, vendor=None) -> tuple:
+        """'(settings, vendor)': the preset with everything it inherits under it, the nearest ancestor's over the rest.
+
+        Raises:
+            ValueError: it inherits a preset OrcaSlicer does not ship.
+        """
+        chain, seen = [preset], set()
+        parent = preset.get("inherits")
+        while parent:
+            if parent in seen:
+                raise ValueError("OrcaSlicer's %s preset '%s' inherits itself" % (kind, parent))
+            seen.add(parent)
+            found, path = self.find(kind, parent, vendor)
+            if not path:
+                raise ValueError(
+                    "OrcaSlicer has no %s preset '%s' among the presets it ships (%s)" % (kind, parent, self.directory)
+                )
+            vendor = vendor or found
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+            chain.append(data)
+            parent = data.get("inherits")
+        done = {}
+        for data in reversed(chain):
+            done.update(data)
+        return done, vendor
+
+
+def presets(named: dict, job: slicer.Job, profiles: Profiles) -> dict:
+    """The three presets OrcaSlicer is handed: the package's, flattened, with what the part states written over them.
+
+    'named' is each kind's preset as `preset` read it. The machine's system
+    name -- the preset of OrcaSlicer's it is, or inherits from -- is what its
+    'inherits' says, and the process is told it suits that machine.
+    """
     said = overrides(job)
-    done = {}
+    done, vendor, system = {}, None, {}
     for kind in KINDS:
-        loaded = dict(preset(request, kind))
+        own = named[kind]
+        loaded, found = profiles.flatten(kind, own, vendor)
+        if kind == "machine":
+            vendor = found
+        system[kind] = own.get("inherits") or own.get("name") or "PartCAD %s" % kind
         loaded.update(said[kind])
         loaded["type"] = kind
         loaded["from"] = "User"
         loaded["name"] = "PartCAD %s" % kind
+        loaded["inherits"] = system[kind]
         done[kind] = loaded
+    # What OrcaSlicer's command line holds a process to: being for the machine's preset.
+    done["process"]["compatible_printers"] = [system["machine"]]
+    done["process"]["compatible_printers_condition"] = ""
     return done
 
 
@@ -261,8 +375,9 @@ def process(path, request):
         if str(request.get("machine") or "fff").lower() != "fff":
             raise ValueError("OrcaSlicer slices for a filament printer, not a '%s'" % request.get("machine"))
         job = slicer.Job(request)
-        handed = presets(request, job)
+        named = {kind: preset(request, kind) for kind in KINDS}
         executable = slicer.find(NAMES, DIRECTORIES, ENV, ADVICE)
+        handed = presets(named, job, Profiles(os.path.join(resources(executable), "profiles")))
         with tempfile.TemporaryDirectory(prefix="partcad-orcaslicer-") as work:
             model = os.path.join(work, "model.stl")
             slicer.write_mesh(request["wrapped"], job.axis, model)
