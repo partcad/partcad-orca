@@ -72,6 +72,8 @@ here is warned of no overhang.
 filament's `volume` (mm³), the `cut_length` it extrudes along, OrcaSlicer's own estimate of its
 time (`slicer_estimate`, seconds) and which OrcaSlicer wrote it. PartCAD times the program with
 its own estimator too (`print_time`).
+`pc qual test -f print` times this program, supports and all, for a part routed here (`prints in
+about ... on its router's program (...)`), where it would otherwise time PartCAD's own route.
 
 ## Tests
 
