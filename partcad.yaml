@@ -1,0 +1,59 @@
+# OrcaSlicer, as the route a printed part is printed with.
+#
+# A package names this as the implementation of a printed part's route, and
+# `pc cam` writes the part's G-code with OrcaSlicer rather than with PartCAD's
+# own route ('//builtin/cam:gcode'). OrcaSlicer slices for a printer it has
+# presets for, so the package names them too:
+#
+#   cam:
+#     gcode:
+#       machinePreset: Bambu Lab X1 Carbon 0.4 nozzle   # as OrcaSlicer names them
+#       processPreset: 0.20mm Standard @BBL X1C
+#       filamentPreset: Bambu PLA Basic @BBL X1C
+#
+#   parts:
+#     bracket:
+#       manufacturing:
+#         method: additive
+#         fff:
+#           implementation: //pub/feature/cam/orcaslicer:gcode
+#           layerHeight: 0.2 mm
+#           ...
+#
+# See this package's README.md.
+name: //pub/feature/cam/orcaslicer
+desc: |
+  The G-code [OrcaSlicer](https://github.com/SoftFever/OrcaSlicer) writes for a
+  printed part: sliced with what the part's printer states (`fff:`), over the
+  machine, process and filament presets the package names, with support
+  wherever the print needs it.
+
+# What the script and the wrapper PartCAD runs it through import: the OCCT the
+# design arrives in and is meshed with, at the build PartCAD's own route pins.
+pythonRequirements:
+  - cadquery-ocp-novtk==7.9.3.1.1
+
+cam:
+  gcode:
+    desc: G-code sliced by OrcaSlicer, with support wherever the print needs it.
+    path: cam_orcaslicer.py
+    extension: gcode
+    # Where OrcaSlicer comes from in the 'docker' sandbox: this repository's
+    # image (amd64), at the tag './image-tag.sh' prints. Anywhere else, the
+    # machine's own: on the PATH, where its installers put it, or wherever
+    # PARTCAD_ORCA_SLICER points.
+    dockerImage: ghcr.io/partcad/partcad-cam-orcaslicer:2f24f97c1314
+    # What this route lays besides the part: support, wherever the print needs
+    # it, whatever the presets say. So it prints whatever hangs, and PartCAD's
+    # 'printability' check warns of no overhang on a part routed here. Read by
+    # PartCAD from this declaration alone.
+    maxOverhangArea: .inf
+    # The parameters that can name a file of the part's package.
+    packageFiles: [machinePreset, processPreset, filamentPreset]
+    # The printer, the print settings and the filament, each one of
+    # OrcaSlicer's own presets by its name, or a preset exported from
+    # OrcaSlicer as a JSON file of the part's package. All three are needed:
+    # OrcaSlicer refuses to guess what a preset would say.
+    # machinePreset: ...
+    # processPreset: ...
+    # filamentPreset: ...

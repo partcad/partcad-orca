@@ -1,0 +1,7 @@
+# What PartCAD leaves behind in a package it has worked in.
+.partcad
+__pycache__
+*.pyc
+
+# What a route writes beside the part it routed.
+*.gcode

@@ -1,0 +1,49 @@
+# This package's tests: everything it decides, against a stand-in OrcaSlicer,
+# everywhere; and real slices inside this repository's image, where OrcaSlicer
+# is, with the presets its build check found (PARTCAD_ORCA_PRESETS).
+name: Test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  test:
+    name: "pytest"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Python
+        run: pip install pytest "cadquery-ocp-novtk==7.9.3.1.1"
+      - name: pytest
+        run: pytest -c /dev/null --rootdir . .
+
+  slices:
+    name: "pytest, in the image"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Log in to the registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # The image 'partcad.yaml' pins, with this checkout mounted: the slices
+      # that are skipped everywhere else run here.
+      - name: pytest
+        run: |
+          IMAGE="$(grep -o 'dockerImage: [^ ]*' partcad.yaml | head -1 | sed 's/dockerImage: //')-amd64"
+          PRESETS="$(docker run --rm --user root -v "${PWD}:/w" -w /w "${IMAGE}" python3 verify_image.py | sed -n 's/.*PARTCAD_ORCA_PRESETS=//p')"
+          docker run --rm --user root -e "PARTCAD_ORCA_PRESETS=${PRESETS}" -v "${PWD}:/w" -w /w "${IMAGE}" \
+            sh -c 'python3 -m pip install -q pytest "cadquery-ocp-novtk==7.9.3.1.1" && python3 -m pytest -c /dev/null --rootdir . .'
