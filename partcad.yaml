@@ -23,7 +23,7 @@
 # See this package's README.md.
 name: //pub/feature/cam/orcaslicer
 desc: |
-  The G-code [OrcaSlicer](https://github.com/SoftFever/OrcaSlicer) writes for a
+  The G-code [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) writes for a
   printed part: sliced with what the part's printer states (`fff:`), over the
   machine, process and filament presets the package names, with support
   wherever the print needs it.
