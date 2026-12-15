@@ -28,6 +28,11 @@ desc: |
   machine, process and filament presets the package names, with support
   wherever the print needs it.
 
+# The oldest PartCAD this works with: the first release whose print checks
+# read a router's 'maxOverhangArea:' and time a slicer's own program, and whose
+# printers state the travel, acceleration and jerk handed to the slicer.
+partcad: ">=0.10.91"
+
 # What the script and the wrapper PartCAD runs it through import: the OCCT the
 # design arrives in and is meshed with, at the build PartCAD's own route pins.
 pythonRequirements:
