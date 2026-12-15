@@ -28,7 +28,7 @@ ARG ARCH=amd64
 FROM ghcr.io/partcad/partcad-container-python:py${PYTHON_VERSION}-${ARCH}
 
 LABEL partcad.image="1"
-LABEL org.opencontainers.image.source="https://github.com/partcad/partcad-cam-orcaslicer"
+LABEL org.opencontainers.image.source="https://github.com/partcad/partcad-orca"
 
 ARG ORCA_VERSION=2.3.1
 ARG ORCA_URL=https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v${ORCA_VERSION}/OrcaSlicer_Linux_AppImage_Ubuntu2404_V${ORCA_VERSION}.AppImage

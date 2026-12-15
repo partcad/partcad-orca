@@ -28,7 +28,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  IMAGE: ghcr.io/partcad/partcad-cam-orcaslicer
+  IMAGE: ghcr.io/partcad/partcad-orca
   # What the Dockerfile builds `FROM`, named here as well because the build
   # below uses it as a registry that must answer. The two have to agree; the
   # Dockerfile is the one that decides.

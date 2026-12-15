@@ -42,7 +42,7 @@ cam:
     # image (amd64), at the tag './image-tag.sh' prints. Anywhere else, the
     # machine's own: on the PATH, where its installers put it, or wherever
     # PARTCAD_ORCA_SLICER points.
-    dockerImage: ghcr.io/partcad/partcad-cam-orcaslicer:130f3dbc9488
+    dockerImage: ghcr.io/partcad/partcad-orca:c22a522f125c
     # What this route lays besides the part: support, wherever the print needs
     # it, whatever the presets say. So it prints whatever hangs, and PartCAD's
     # 'printability' check warns of no overhang on a part routed here. Read by

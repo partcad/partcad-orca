@@ -1,4 +1,4 @@
-# partcad-cam-orcaslicer
+# partcad-orca
 
 A PartCAD package that prints a part with [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer):
 `pc cam` writes the part's G-code with OrcaSlicer rather than with PartCAD's own route

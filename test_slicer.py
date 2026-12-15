@@ -5,8 +5,8 @@
 #
 """The shared part of every slicer route package: the job, the model, the slicer, the program.
 
-In every `partcad-cam-<slicer>` package, byte for byte (see
-`incubator/_shared_slicer/README.md`). The meshing tests need OCP, which
+In every slicer route package, byte for byte -- `partcad-prusa`, `partcad-cura` and `partcad-orca` (see
+PartCAD's `incubator/_shared_slicer/README.md`). The meshing tests need OCP, which
 PartCAD's route pins; they are skipped where it is not installed.
 """
 

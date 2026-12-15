@@ -5,8 +5,8 @@
 #
 """What a slicer route implementation does around the slicer it drives.
 
-Every `partcad-cam-<slicer>` package has this file, byte for byte (see
-`incubator/_shared_slicer/README.md`). Each package's own script maps a part's
+Every slicer route package has this file, byte for byte -- `partcad-prusa`, `partcad-cura` and `partcad-orca` (see
+PartCAD's `incubator/_shared_slicer/README.md`). Each package's own script maps a part's
 printer onto its slicer's settings and runs it; what they have in common is
 here:
 
